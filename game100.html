@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game Tìm Số Từ 1 Đến 100</title>
+    <style>
+        /* Tối ưu hóa giao diện cho màn hình iPad Mini 7 (Tỷ lệ gần 4:3 / 3:2) */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            max-width: 1024px; /* Khớp với chiều rộng iPad */
+            max-height: 768px;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            position: relative;
+        }
+
+        /* Màn hình nhập tên / Bắt đầu */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(18, 18, 18, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            padding: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            color: #4caf50;
+            text-align: center;
+        }
+
+        input[type="text"] {
+            padding: 15px 20px;
+            font-size: 1.2rem;
+            border: 2px solid #444;
+            border-radius: 8px;
+            background-color: #222;
+            color: #fff;
+            width: 80%;
+            max-width: 400px;
+            margin-bottom: 20px;
+            text-align: center;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #4caf50;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            background-color: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        /* Thanh trạng thái phía trên */
+        #status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 5px;
+            background-color: #1e1e1e;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        #target-number {
+            color: #ff9800;
+            font-size: 1.4rem;
+        }
+
+        #timer {
+            color: #f44336;
+            font-size: 1.4rem;
+        }
+
+        /* Bàn cờ 100 số ngẫu nhiên */
+        #grid-board {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            grid-template-rows: repeat(10, 1fr);
+            gap: 6px; /* Khoảng cách giữa các số vừa phải cho iPad */
+            background-color: #1a1a1a;
+            padding: 8px;
+            border-radius: 8px;
+        }
+
+        .number-box {
+            background-color: #2c2c2c;
+            border: 1px solid #3d3d3d;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #e0e0e0;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            /* Tránh hiện tượng phóng to khi chạm đúp trên iPad */
+            touch-action: manipulation; 
+        }
+
+        /* Khi bấm đúng số */
+        .number-box.correct {
+            background-color: #4caf50 !important;
+            color: white !important;
+            border-color: #4caf50;
+            visibility: hidden; /* Ẩn số đi sau khi bấm đúng để dễ tìm các số còn lại */
+            opacity: 0;
+        }
+
+        /* Kết quả */
+        .result-text {
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        
+        <div id="start-screen" class="screen">
+            <h1>TÌM SỐ TỪ 1 ĐẾN 100</h1>
+            <input type="text" id="player-name" placeholder="Nhập tên của bạn..." autocomplete="off">
+            <button id="start-btn">BẮT ĐẦU CHƠI</button>
+        </div>
+
+        <div id="end-screen" class="screen hidden">
+            <h1 id="end-title">KẾT THÚC!</h1>
+            <p id="end-message" class="result-text"></p>
+            <button id="restart-btn">CHƠI LẠI</button>
+        </div>
+
+        <div id="status-bar">
+            <div>Người chơi: <span id="display-name" style="color: #2196f3;">-</span></div>
+            <div>Cần tìm số: <span id="target-number">1</span></div>
+            <div>Thời gian: <span id="timer">300</span>s</div>
+        </div>
+
+        <div id="grid-board"></div>
+    </div>
+
+    <script>
+        // Cấu hình Game
+        const GAME_TIME = 300; // Thời gian đếm ngược (300 giây = 5 phút). Bạn có thể sửa số này theo ý muốn.
+        
+        let currentTarget = 1;
+        let timeLeft = GAME_TIME;
+        let timerInterval = null;
+        let playerName = "";
+
+        // DOM Elements
+        const startScreen = document.getElementById('start-screen');
+        const endScreen = document.getElementById('end-screen');
+        const gridBoard = document.getElementById('grid-board');
+        const playerNameInput = document.getElementById('player-name');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const displayName = document.getElementById('display-name');
+        const targetNumberTxt = document.getElementById('target-number');
+        const timerTxt = document.getElementById('timer');
+        const endTitle = document.getElementById('end-title');
+        const endMessage = document.getElementById('end-message');
+
+        // Hàm xáo trộn mảng ngẫu nhiên (Fisher-Yates Shuffle)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Khởi tạo bàn cờ 100 số
+        function initBoard() {
+            gridBoard.innerHTML = '';
+            currentTarget = 1;
+            targetNumberTxt.textContent = currentTarget;
+
+            // Tạo mảng từ 1 đến 100 và trộn ngẫu nhiên
+            let numbers = [];
+            for (let i = 1; i <= 100; i++) {
+                numbers.push(i);
+            }
+            numbers = shuffle(numbers);
+
+            // Vẽ các ô số lên màn hình
+            numbers.forEach(num => {
+                const box = document.createElement('div');
+                box.className = 'number-box';
+                box.textContent = num;
+                box.dataset.value = num;
+
+                // Xử lý sự kiện bấm vào số
+                box.addEventListener('click', () => handleBoxClick(box, num));
+                box.addEventListener('touchstart', (e) => {
+                    e.preventDefault(); // Tối ưu phản hồi chạm trên iPad không bị trễ
+                    handleBoxClick(box, num);
+                });
+
+                gridBoard.appendChild(box);
+            });
+        }
+
+        // Xử lý logic khi người chơi bấm vào một số
+        function handleBoxClick(box, clickedNum) {
+            // Nếu bấm đúng số đang cần tìm
+            if (clickedNum === currentTarget) {
+                box.classList.add('correct'); // Thêm hiệu ứng đúng (ẩn số đi)
+                
+                if (currentTarget === 100) {
+                    endGame(true); // Thắng nếu đã bấm đến số 100
+                } else {
+                    currentTarget++; // Tăng số cần tìm tiếp theo lên
+                    targetNumberTxt.textContent = currentTarget;
+                }
+            }
+            // Nếu bấm sai thì không có gì xảy ra (đúng yêu cầu: "bấm sai thì không bấm được")
+        }
+
+        // Bắt đầu đếm ngược thời gian
+        function startTimer() {
+            timeLeft = GAME_TIME;
+            timerTxt.textContent = timeLeft;
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerTxt.textContent = timeLeft;
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame(false); // Thua cuộc nếu hết giờ
+                }
+            }, 1000);
+        }
+
+        // Kết thúc Game
+        function endGame(isWin) {
+            clearInterval(timerInterval);
+            endScreen.classList.remove('hidden');
+
+            if (isWin) {
+                endTitle.textContent = "CHÚC MỪNG CHIẾN THẮNG!";
+                endTitle.style.color = "#4caf50";
+                endMessage.textContent = `Chúc mừng ${playerName} đã hoàn thành tìm 100 số khi còn lại ${timeLeft} giây!`;
+            } else {
+                endTitle.textContent = "GAME OVER!";
+                endTitle.style.color = "#f44336";
+                endMessage.textContent = `Tiếc quá ${playerName} ơi, bạn đã hết thời gian mất rồi! (Tìm được đến số ${currentTarget - 1})`;
+            }
+        }
+
+        // Sự kiện nút Bắt đầu
+        startBtn.addEventListener('click', () => {
+            const inputName = playerNameInput.value.trim();
+            playerName = inputName ? inputName : "Người chơi";
+            displayName.textContent = playerName;
+            
+            startScreen.classList.add('hidden');
+            initBoard();
+            startTimer();
+        });
+
+        // Sự kiện nút Chơi lại
+        restartBtn.addEventListener('click', () => {
+            endScreen.classList.add('hidden');
+            initBoard();
+            startTimer();
+        });
+    </script>
+</body>
+</html>
